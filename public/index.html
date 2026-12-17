@@ -1,1 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Performance Analysis | Adaptive Excel &amp; CSV Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">SP</div>
+        <div>
+          <h1>Student Performance Analysis</h1>
+          <p class="subtitle">Adaptive Analytics · Upload Any Excel (.xlsx / .xls) or CSV (.csv) File</p>
+        </div>
+      </div>
 
+      <div class="header-actions">
+        <label class="btn btn-primary upload-btn" title="Upload student marks in Excel or CSV format">
+          <input type="file" id="fileUploadInput" accept=".csv,.xlsx,.xls" hidden />
+          <span>Upload Excel / CSV</span>
+        </label>
+        <button id="clearDataBtn" class="btn btn-secondary" disabled>
+          Clear File
+        </button>
+        <button id="downloadCleanedCsvBtn" class="btn btn-secondary" disabled>
+          Export Analyzed CSV
+        </button>
+        <button id="downloadCleanedXlsxBtn" class="btn btn-secondary" disabled>
+          Export Analyzed Excel
+        </button>
+      </div>
+    </header>
+
+    <!-- UPLOAD EMPTY STATE -->
+    <section id="uploadEmptyState" class="upload-hero">
+      <div id="dropZone" class="drop-zone">
+        <div class="drop-icon">↑</div>
+        <h2>Upload Your Student Performance File</h2>
+        <p class="drop-desc">
+          Drag and drop any <strong>Excel (<code>.xlsx</code>, <code>.xls</code>)</strong> or <strong>CSV (<code>.csv</code>)</strong> file. The dashboard automatically adapts to your columns, subjects, and score scale without modifying your data.
+        </p>
+
+        <div class="upload-controls">
+          <label class="btn btn-primary btn-lg upload-btn">
+            <input type="file" id="dropZoneFileInput" accept=".csv,.xlsx,.xls" hidden />
+            <span>Choose Excel or CSV File</span>
+          </label>
+          <div class="max-marks-wrap">
+            <label for="maxMarksMode">Score Scale</label>
+            <select id="maxMarksMode">
+              <option value="AUTO" selected>Auto-Detect</option>
+              <option value="100">Out of 100</option>
+              <option value="50">Out of 50</option>
+              <option value="20">Out of 20</option>
+              <option value="10">Out of 10</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="template-downloads">
+          <span>Need a sample dataset?</span>
+          <button id="downloadSampleXlsxBtn" type="button" class="btn btn-outline">
+            Download Sample Excel (.xlsx)
+          </button>
+          <button id="downloadSampleCsvBtn" type="button" class="btn btn-outline">
+            Download Sample CSV (.csv)
+          </button>
+        </div>
+
+        <p id="uploadErrorMsg" class="upload-error" hidden></p>
+
+        <div class="schema-hints">
+          <div class="hint-card">
+            <h3>Zero Data Alteration</h3>
+            <p>Your original rows, names, IDs, and marks stay untouched. Analytics and grades are computed directly on top of your uploaded values.</p>
+          </div>
+          <div class="hint-card">
+            <h3>Adaptive Schema Detection</h3>
+            <p>Automatically detects student name/ID columns, optional grouping columns (Section, Class, Department), and any number of subject columns.</p>
+          </div>
+          <div class="hint-card">
+            <h3>Auto Scale &amp; Multi-Sheet</h3>
+            <p>Supports multi-sheet Excel workbooks and automatically adapts to marks out of 10, 20, 50, 100, or custom totals.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANALYTICS WORKSPACE (SHOWN AFTER UPLOAD) -->
+    <div id="analyticsWorkspace" hidden>
+      <nav class="tab-nav" role="tablist">
+        <button class="tab-btn active" data-tab="dashboard" role="tab" aria-selected="true">
+          Interactive Dashboard
+        </button>
+        <button class="tab-btn" data-tab="eda" role="tab" aria-selected="false">
+          Schema Profile &amp; EDA
+        </button>
+        <button class="tab-btn" data-tab="powerbi" role="tab" aria-selected="false">
+          Power BI &amp; Project Docs
+        </button>
+      </nav>
+
+      <main>
+        <!-- TAB 1: INTERACTIVE DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel active">
+          <div class="slicer-bar">
+            <div class="slicer-group" id="sheetSelectorGroup" hidden>
+              <label for="sheetSelector">Excel Sheet</label>
+              <select id="sheetSelector"></select>
+            </div>
+            <div class="slicer-group">
+              <label for="searchInput">Search Student</label>
+              <input id="searchInput" type="search" placeholder="Search by Name or ID..." />
+            </div>
+            <div class="slicer-group" id="groupFilterWrap" hidden>
+              <label id="groupFilterLabel" for="sectionFilter">Group</label>
+              <select id="sectionFilter">
+                <option value="ALL">All</option>
+              </select>
+            </div>
+            <div class="slicer-group">
+              <label for="gradeFilter">Grade</label>
+              <select id="gradeFilter">
+                <option value="ALL">All Grades</option>
+              </select>
+            </div>
+            <div class="slicer-group">
+              <label for="tierFilter">Performance Tier</label>
+              <select id="tierFilter">
+                <option value="ALL">All Tiers</option>
+              </select>
+            </div>
+            <div class="slicer-group">
+              <label for="activeScaleSelect">Max Marks / Subject</label>
+              <select id="activeScaleSelect">
+                <option value="AUTO">Auto</option>
+                <option value="100">100</option>
+                <option value="50">50</option>
+                <option value="20">20</option>
+                <option value="10">10</option>
+              </select>
+            </div>
+            <div class="slicer-status">
+              <span id="datasetBadge" class="pill">Uploaded File</span>
+              <button id="clearFiltersBtn" class="btn-link">Clear Filters</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="kpiGrid"></div>
+          <div class="insights-banner" id="insightsBanner"></div>
+
+          <div class="charts-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Average Marks Across Subjects</h2>
+                  <p>Compare mean performance across detected subjects</p>
+                </div>
+                <span class="tag">Bar Chart</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="subjectBarChart"></canvas>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Marks Percentage Distribution</h2>
+                  <p>Histogram of overall percentages across score intervals</p>
+                </div>
+                <span class="tag">Histogram</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="histogramChart"></canvas>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Subject Correlation Heatmap</h2>
+                  <p>Pearson correlation (r) showing relationships between subjects</p>
+                </div>
+                <span class="tag">Heatmap</span>
+              </div>
+              <div id="heatmapContainer" class="heatmap-container"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Grade Distribution</h2>
+                  <p>Breakdown of student grades across the uploaded file</p>
+                </div>
+                <span class="tag">Grades</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="gradeDoughnutChart"></canvas>
+              </div>
+            </article>
+          </div>
+
+          <div class="leaders-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Top-Performing Students</h2>
+                  <p>Highest overall percentage &amp; total marks</p>
+                </div>
+                <span class="tag tag-green">Top 5</span>
+              </div>
+              <div id="topPerformersList" class="leaderboard-list"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Students Needing Improvement</h2>
+                  <p>Lowest overall marks &amp; weakest subject focus</p>
+                </div>
+                <span class="tag tag-amber">Focus Area</span>
+              </div>
+              <div id="lowPerformersList" class="leaderboard-list"></div>
+            </article>
+          </div>
+
+          <article class="card table-card">
+            <div class="card-header">
+              <div>
+                <h2>Uploaded Records &amp; Computed Performance</h2>
+                <p id="tableCountLabel">Showing 0 students</p>
+              </div>
+              <div class="sort-controls">
+                <label for="sortBySelect">Sort by</label>
+                <select id="sortBySelect">
+                  <option value="ORIGINAL">Original File Order</option>
+                  <option value="Total_Marks_desc">Total Marks (High to Low)</option>
+                  <option value="Total_Marks_asc">Total Marks (Low to High)</option>
+                  <option value="Name_asc">Student Name (A to Z)</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table id="studentsTable">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- TAB 2: SCHEMA PROFILE & EDA -->
+        <section id="tab-eda" class="tab-panel">
+          <div class="eda-grid">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Uploaded Dataset Profile</h2>
+                  <p>Detected columns &amp; data quality summary (original values preserved)</p>
+                </div>
+                <span class="tag">Schema Profile</span>
+              </div>
+              <div id="cleaningAuditStats" class="audit-stats"></div>
+              <ul id="cleaningAuditActions" class="audit-list"></ul>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Subject-Wise Statistical Summary</h2>
+                  <p>Mean, median, min, max, standard deviation &amp; pass rate</p>
+                </div>
+                <span class="tag">Subject EDA</span>
+              </div>
+              <div class="table-scroll">
+                <table id="subjectStatsTable">
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th>Valid Count</th>
+                      <th>Average</th>
+                      <th>Median</th>
+                      <th>Min</th>
+                      <th>Max</th>
+                      <th>Std Dev</th>
+                      <th>Pass Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Top Performers vs. Students Needing Support</h2>
+                <p>Dynamic comparison of highest and lowest scoring students</p>
+              </div>
+              <span class="tag">Ranking</span>
+            </div>
+            <div class="chart-wrap chart-wrap-tall">
+              <canvas id="rankingBarChart"></canvas>
+            </div>
+          </article>
+        </section>
+
+        <!-- TAB 3: POWER BI & PROJECT DOCS -->
+        <section id="tab-powerbi" class="tab-panel">
+          <div class="docs-grid">
+            <article class="card">
+              <h2>Adaptive Analytics Pipeline</h2>
+              <ul class="doc-list">
+                <li>Upload any Excel (<code>.xlsx</code>, <code>.xls</code>) or CSV (<code>.csv</code>) student marks file.</li>
+                <li>Automatically adapts to your file's exact columns, subject names, and score scale without altering your source data.</li>
+                <li>Handles blank cells gracefully by computing statistics over valid numeric entries.</li>
+                <li>Generates interactive bar charts, histograms, correlation heatmaps, and student leaderboards.</li>
+                <li>Exports your original columns plus computed totals, percentages, and grades for <strong>Power BI Desktop</strong>.</li>
+              </ul>
+              <div class="tech-pills">
+                <span class="pill">Python &amp; Pandas</span>
+                <span class="pill">Seaborn</span>
+                <span class="pill">SheetJS Excel Parser</span>
+                <span class="pill">Power BI Desktop</span>
+                <span class="pill">Vercel</span>
+              </div>
+            </article>
+
+            <article class="card">
+              <h2>Power BI Desktop Integration</h2>
+              <p class="doc-copy">
+                Export your analyzed CSV or Excel file using the header buttons and load it into Power BI Desktop (<strong>Get Data &rarr; Text/CSV or Excel Workbook</strong>) with these DAX measures:
+              </p>
+              <pre class="code-block">Total Students = COUNTROWS('analyzed_student_marks')
+Class Average % = AVERAGE('analyzed_student_marks'[Percentage])
+Top Student Score = MAX('analyzed_student_marks'[Percentage])
+Pass Rate % = DIVIDE(
+  CALCULATE(COUNTROWS('analyzed_student_marks'), 'analyzed_student_marks'[Percentage] >= 50),
+  COUNTROWS('analyzed_student_marks'), 0
+) * 100</pre>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
