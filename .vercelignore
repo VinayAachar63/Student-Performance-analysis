@@ -1,0 +1,14 @@
+/requirements.txt
+/src/
+/notebooks/
+/tests/
+/outputs/
+/powerbi/
+/data/
+/sample_datasets/
+/.mplconfig/
+__pycache__/
+*.pyc
+/.env
+/.env.*
+/README.md

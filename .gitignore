@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.mplconfig/
+.vercel/
+.env
+.env.*
+outputs/
